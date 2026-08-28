@@ -1,0 +1,13 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+このリポジトリのうち，問題セット（bench/questions/），元データ（bench/data/src/），
+および全試行ログ（logs/）は CC BY 4.0 の下で提供されます．
+
+  https://creativecommons.org/licenses/by/4.0/deed.ja
+
+出典表示の例:
+  小野原彩香・岩崎亘典（2026）大規模言語モデルが生成する地理空間CLIコマンドの
+  実行検証．第35回地理情報システム学会学術研究発表大会．
+
+同梱データは本研究のために合成した最小サンプルであり，
+国土地理院・国土数値情報等の実データは含みません．

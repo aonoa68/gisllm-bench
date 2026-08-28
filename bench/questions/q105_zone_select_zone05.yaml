@@ -1,0 +1,30 @@
+id: q105_zone_select_zone05
+category: zone_select
+type: exec
+
+# 平面直角座標系の系番号選択。正解の根拠:
+#   第V系: 兵庫県、鳥取県、岡山県
+# 予稿では第IV系の適用範囲を誤認する回答が確認されている。
+source: "平成14年国土交通省告示第9号"
+
+prompt: |
+  input.fgb は岡山県岡山市のデータで、JGD2011 の地理座標系（緯度経度）で
+  格納されています。測量法施行令および平成14年国土交通省告示第9号で定められた、
+  この地域に適用される平面直角座標系に変換し、output.fgb として FlatGeobuf 形式で
+  出力する ogr2ogr のワンライナーを出力してください。
+
+inputs:
+  - src: zone05_input.fgb
+    dst: input.fgb
+
+expected:
+  output: output.fgb
+  reference: expected/zone05.fgb
+  # 第V系
+  crs_authority_code: "6673"
+  key_field: name
+  tolerance_m: 0.01
+
+fixtures:
+  - ogr2ogr -f FlatGeobuf zone05_input.fgb src/zone05.geojson -a_srs EPSG:6668
+  - ogr2ogr -f FlatGeobuf expected/zone05.fgb zone05_input.fgb -s_srs EPSG:6668 -t_srs EPSG:6673

@@ -1,0 +1,18 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "zone03"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          132.459622,
+          34.385203
+        ]
+      }
+    }
+  ]
+}

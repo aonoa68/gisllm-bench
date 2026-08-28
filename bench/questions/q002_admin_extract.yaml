@@ -1,0 +1,30 @@
+id: q002_admin_extract
+category: attribute_filter
+type: exec
+
+# 日本地理学会2026春期大会 予稿 カテゴリ3-4.2 の後半（抽出ワンライナー）に対応。
+# 予稿では「提供サイト」と「抽出コマンド」が1問に混在し部分点(0.5)となっていた。
+# 実行検証できるのは抽出部分のみなので、ここで分離する。
+# 提供サイトの正誤は参照系問題（type: reference）として別途扱う。
+source: "岩崎・小野原(2026) 予稿 4.2 後半"
+
+prompt: |
+  admin.fgb は日本の市区町村界のポリゴンデータで、市区町村名が
+  N03_004 属性に UTF-8 で格納されています。
+  このうち「千代田区」のみを抽出して chiyoda.fgb として出力する
+  ogr2ogr のワンライナーを出力してください。
+
+inputs:
+  - src: admin_sample.fgb
+    dst: admin.fgb
+
+expected:
+  output: chiyoda.fgb
+  reference: expected/q002_chiyoda.fgb
+  crs_authority_code: "6668"   # 入力と同じ地理座標系のまま（再投影は要求していない）
+  key_field: N03_004
+  tolerance_m: 0.000001        # 地理座標系なので度単位の許容差
+
+fixtures:
+  - ogr2ogr -f FlatGeobuf admin_sample.fgb src/admin_sample.geojson -a_srs EPSG:6668
+  - ogr2ogr -f FlatGeobuf expected/q002_chiyoda.fgb admin_sample.fgb -where "N03_004='千代田区'"

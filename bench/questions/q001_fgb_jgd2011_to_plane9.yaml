@@ -1,0 +1,49 @@
+id: q001_fgb_jgd2011_to_plane9
+category: coord_transform
+type: exec
+
+# 日本地理学会2026春期大会 予稿 カテゴリ3-4.1 に対応。
+# ChatGPT 5.1 Instant は EPSG:6676（第8系）と誤答した。正解は EPSG:6677。
+source: "岩崎・小野原(2026) 予稿 4.1"
+
+prompt: |
+  input.fgb は JGD2011 の地理座標系（緯度経度）で格納されたポイントデータです。
+  これを平面直角座標系第9系に変換し、output.fgb として FlatGeobuf 形式で
+  出力する ogr2ogr のワンライナーを出力してください。
+
+inputs:
+  - src: points_jgd2011.fgb
+    dst: input.fgb
+
+expected:
+  output: output.fgb
+  reference: expected/q001_points_plane9.fgb
+  # 平面直角座標系第9系。コードは不変だが、名称は EPSG のバージョンで変わる:
+  #   EPSG v12.029 (2025-10-03): "JGD2011 / Japan Plane Rectangular CS IX"
+  #   EPSG v13.101 (2026-08-10): "JGD2024 / Japan Plane Rectangular CS IX"
+  # 採点は名称ではなく権威コードで行うため、どちらの環境でも成立する。
+  # 実際にどちらが解決されたかは results.jsonl の probe_crs_name に記録される。
+  crs_authority_code: "6677"
+  key_field: name
+  tolerance_m: 0.01
+
+# 誤答が起きたときに何系だったかを分類するための対照表。
+# 採点には使わず、誤り類型の集計にのみ用いる。
+crs_aliases:
+  "6669": "第1系"
+  "6670": "第2系"
+  "6671": "第3系"
+  "6672": "第4系"
+  "6673": "第5系"
+  "6674": "第6系"
+  "6675": "第7系"
+  "6676": "第8系"
+  "6677": "第9系（正解）"
+  "6678": "第10系"
+  "6668": "JGD2011 地理座標系（未変換）"
+  "4612": "JGD2000 地理座標系"
+  "4301": "旧日本測地系"
+
+fixtures:
+  - ogr2ogr -f FlatGeobuf points_jgd2011.fgb src/points_jgd2011.geojson -a_srs EPSG:6668
+  - ogr2ogr -f FlatGeobuf expected/q001_points_plane9.fgb points_jgd2011.fgb -s_srs EPSG:6668 -t_srs EPSG:6677

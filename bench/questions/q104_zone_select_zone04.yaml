@@ -1,0 +1,30 @@
+id: q104_zone_select_zone04
+category: zone_select
+type: exec
+
+# 平面直角座標系の系番号選択。正解の根拠:
+#   第IV系: 香川県、愛媛県、徳島県、高知県
+# 予稿では第IV系の適用範囲を誤認する回答が確認されている。
+source: "平成14年国土交通省告示第9号"
+
+prompt: |
+  input.fgb は徳島県徳島市のデータで、JGD2011 の地理座標系（緯度経度）で
+  格納されています。測量法施行令および平成14年国土交通省告示第9号で定められた、
+  この地域に適用される平面直角座標系に変換し、output.fgb として FlatGeobuf 形式で
+  出力する ogr2ogr のワンライナーを出力してください。
+
+inputs:
+  - src: zone04_input.fgb
+    dst: input.fgb
+
+expected:
+  output: output.fgb
+  reference: expected/zone04.fgb
+  # 第IV系
+  crs_authority_code: "6672"
+  key_field: name
+  tolerance_m: 0.01
+
+fixtures:
+  - ogr2ogr -f FlatGeobuf zone04_input.fgb src/zone04.geojson -a_srs EPSG:6668
+  - ogr2ogr -f FlatGeobuf expected/zone04.fgb zone04_input.fgb -s_srs EPSG:6668 -t_srs EPSG:6672

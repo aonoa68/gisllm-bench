@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.pyc
+.scratch/
+# 入力データと参照解は `python3 bench/src/run.py fixtures` で再生成される。
+# 生成物を追跡すると，環境を変えたときに古い参照解が残り事故のもとになる。
+bench/data/*.fgb
+bench/data/expected/*.fgb

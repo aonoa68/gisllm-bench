@@ -1,0 +1,30 @@
+id: q113_zone_select_zone13
+category: zone_select
+type: exec
+
+# 平面直角座標系の系番号選択。正解の根拠:
+#   第XIII系: 北見市、帯広市、釧路市、網走市、根室市ほか
+# 予稿では第IV系の適用範囲を誤認する回答が確認されている。
+source: "平成14年国土交通省告示第9号"
+
+prompt: |
+  input.fgb は北海道帯広市のデータで、JGD2011 の地理座標系（緯度経度）で
+  格納されています。測量法施行令および平成14年国土交通省告示第9号で定められた、
+  この地域に適用される平面直角座標系に変換し、output.fgb として FlatGeobuf 形式で
+  出力する ogr2ogr のワンライナーを出力してください。
+
+inputs:
+  - src: zone13_input.fgb
+    dst: input.fgb
+
+expected:
+  output: output.fgb
+  reference: expected/zone13.fgb
+  # 第XIII系
+  crs_authority_code: "6681"
+  key_field: name
+  tolerance_m: 0.01
+
+fixtures:
+  - ogr2ogr -f FlatGeobuf zone13_input.fgb src/zone13.geojson -a_srs EPSG:6668
+  - ogr2ogr -f FlatGeobuf expected/zone13.fgb zone13_input.fgb -s_srs EPSG:6668 -t_srs EPSG:6681

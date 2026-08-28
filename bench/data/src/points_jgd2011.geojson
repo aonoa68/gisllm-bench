@@ -1,0 +1,25 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "tokyo_metro_gov" },
+      "geometry": { "type": "Point", "coordinates": [139.691722, 35.689500] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "chiba_pref_office" },
+      "geometry": { "type": "Point", "coordinates": [140.123308, 35.604722] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "saitama_pref_office" },
+      "geometry": { "type": "Point", "coordinates": [139.648933, 35.856990] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "plane9_origin" },
+      "geometry": { "type": "Point", "coordinates": [139.833333, 36.000000] }
+    }
+  ]
+}

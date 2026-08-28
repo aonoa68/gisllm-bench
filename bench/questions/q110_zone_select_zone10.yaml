@@ -1,0 +1,30 @@
+id: q110_zone_select_zone10
+category: zone_select
+type: exec
+
+# 平面直角座標系の系番号選択。正解の根拠:
+#   第X系: 青森県、秋田県、山形県、岩手県、宮城県
+# 予稿では第IV系の適用範囲を誤認する回答が確認されている。
+source: "平成14年国土交通省告示第9号"
+
+prompt: |
+  input.fgb は宮城県仙台市のデータで、JGD2011 の地理座標系（緯度経度）で
+  格納されています。測量法施行令および平成14年国土交通省告示第9号で定められた、
+  この地域に適用される平面直角座標系に変換し、output.fgb として FlatGeobuf 形式で
+  出力する ogr2ogr のワンライナーを出力してください。
+
+inputs:
+  - src: zone10_input.fgb
+    dst: input.fgb
+
+expected:
+  output: output.fgb
+  reference: expected/zone10.fgb
+  # 第X系
+  crs_authority_code: "6678"
+  key_field: name
+  tolerance_m: 0.01
+
+fixtures:
+  - ogr2ogr -f FlatGeobuf zone10_input.fgb src/zone10.geojson -a_srs EPSG:6668
+  - ogr2ogr -f FlatGeobuf expected/zone10.fgb zone10_input.fgb -s_srs EPSG:6668 -t_srs EPSG:6678

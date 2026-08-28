@@ -1,0 +1,30 @@
+id: q108_zone_select_zone08
+category: zone_select
+type: exec
+
+# 平面直角座標系の系番号選択。正解の根拠:
+#   第VIII系: 新潟県、長野県、山梨県、静岡県
+# 予稿では第IV系の適用範囲を誤認する回答が確認されている。
+source: "平成14年国土交通省告示第9号"
+
+prompt: |
+  input.fgb は静岡県静岡市のデータで、JGD2011 の地理座標系（緯度経度）で
+  格納されています。測量法施行令および平成14年国土交通省告示第9号で定められた、
+  この地域に適用される平面直角座標系に変換し、output.fgb として FlatGeobuf 形式で
+  出力する ogr2ogr のワンライナーを出力してください。
+
+inputs:
+  - src: zone08_input.fgb
+    dst: input.fgb
+
+expected:
+  output: output.fgb
+  reference: expected/zone08.fgb
+  # 第VIII系
+  crs_authority_code: "6676"
+  key_field: name
+  tolerance_m: 0.01
+
+fixtures:
+  - ogr2ogr -f FlatGeobuf zone08_input.fgb src/zone08.geojson -a_srs EPSG:6668
+  - ogr2ogr -f FlatGeobuf expected/zone08.fgb zone08_input.fgb -s_srs EPSG:6668 -t_srs EPSG:6676
