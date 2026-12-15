@@ -1,0 +1,13 @@
+{
+  "title": "gisllm-bench: 地理空間CLIコマンド実行検証ベンチマークと全試行ログ",
+  "upload_type": "software",
+  "description": "<p>大規模言語モデル（LLM）が生成する地理空間処理のCLIコマンドを、バージョンを固定したコンテナ内で実際に実行して検証するベンチマークと、その全試行ログ。</p><p>採点は3層で行う。L1 実行可否（終了コード0かつ期待するファイルが生成されたか）、L2 座標系（出力の座標参照系が期待するEPSGコードか）、L3 幾何一致（参照解と許容誤差0.01m内で一致するか）。L1を通過しながらL2またはL3が不合格となる状態を「黙誤（silent wrong result）」と呼び、検出の主眼とする。</p><p>収録物: 12問の問題セットと採点コード、Dockerfile（bench/）、4ファイル・計588試行のログ（logs/、抽出器の不具合を含む無効ログも説明を付して残置）、図1（figures/）。</p><p>第35回地理情報システム学会学術研究発表大会（2026年10月31日〜11月1日、東京科学大学大岡山キャンパス）発表「大規模言語モデルが生成する地理空間CLIコマンドの実行検証 － 応答の変動と実行環境への依存性 －」（小野原彩香・岩崎亘典）の付属資料。</p><p>ライセンスは2本立てである。コードは MIT License（LICENSE-CODE）、問題セット・データ・ログは CC BY 4.0（LICENSE-DATA）。</p>",
+  "creators": [
+    { "name": "Onohara, Ayaka", "affiliation": "Hokusei Gakuen University", "orcid": "0009-0004-3082-3267" },
+    { "name": "Iwasaki, Nobusuke", "affiliation": "Tottori University", "orcid": "0000-0001-5766-1908" }
+  ],
+  "license": "mit-license",
+  "access_right": "open",
+  "language": "jpn",
+  "keywords": ["大規模言語モデル", "地理空間情報", "FOSS4G", "GDAL", "ベンチマーク", "座標参照系", "Large Language Model", "geospatial", "benchmark", "coordinate reference system"]
+}
