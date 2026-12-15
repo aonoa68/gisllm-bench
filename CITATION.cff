@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "このベンチマークを利用した場合は、次の情報で引用してください。"
+title: "地理空間CLIコマンド実行検証ベンチマーク (gisllm-bench)"
+abstract: >-
+  大規模言語モデルが生成する地理空間処理のCLIコマンドを、バージョンを固定した
+  コンテナ内で実際に実行し、実行可否・座標参照系・幾何一致の3層で採点する
+  ベンチマークと、その全試行ログ。日本の平面直角座標系に関する12問の設問セット、
+  誤りの所在を切り分ける診断用設問20問、および環境への照会と監査ツールによる
+  5条件の比較を含む。
+type: software
+authors:
+  - family-names: "小野原"
+    given-names: "彩香"
+    alias: "Onohara, Ayaka"
+    affiliation: "北星学園大学"
+    orcid: "https://orcid.org/0009-0004-3082-3267"
+  - family-names: "岩崎"
+    given-names: "亘典"
+    alias: "Iwasaki, Nobusuke"
+    affiliation: "鳥取大学"
+    orcid: "https://orcid.org/0000-0001-5766-1908"
+version: "1.0.0"
+date-released: "2026-12-15"
+license-url: "https://github.com/aonoa68/gisllm-bench#ライセンス"
+repository-code: "https://github.com/aonoa68/gisllm-bench"
+keywords:
+  - "大規模言語モデル"
+  - "地理空間情報"
+  - "座標参照系"
+  - "平面直角座標系"
+  - "EPSG"
+  - "GDAL"
+  - "PROJ"
+  - "ベンチマーク"
+  - "実行検証"
+references:
+  - type: conference-paper
+    title: "大規模言語モデルが生成する地理空間CLIコマンドの実行検証 － 応答の変動と実行環境への依存性 －"
+    authors:
+      - family-names: "小野原"
+        given-names: "彩香"
+      - family-names: "岩崎"
+        given-names: "亘典"
+    collection-title: "第35回地理情報システム学会学術研究発表大会"
+    year: 2026
+    notes: "発表番号 P2-26"

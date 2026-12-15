@@ -1,0 +1,38 @@
+# 診断用設問 D1: 地域 → 系番号
+#
+# 目的（2026-11_作業記録 §22.6）
+#   実行系の設問では、誤答が EPSG:6675（第VII系）と 6677（第IX系）の2コードに
+#   集中していた。しかしシステムプロンプトが「1行だけ」を強制していたため、
+#   6675 への誤答27件のうち系番号に言及したものは0件で、
+#     (a) 地域→系番号 の地理判断を誤ったのか
+#     (b) 系番号→EPSGコード の対応を誤ったのか
+#   を切り分けられなかった。
+#
+#   D1 は (a) だけを問う。D2（d2_epsg_code.yaml）が (b) だけを問う。
+#   実行系の誤答と突き合わせることで、誤りの所在が決まる。
+#
+# 設問文は実行系の設問と同じ法令の枠組みを踏む（地理判断の条件をそろえるため）。
+# コマンドを求めないので Docker 実行は不要。採点は応答文字列の照合のみ。
+
+axis: d1_zone_number
+type: diagnostic
+ask: zone_number
+source: "平成14年国土交通省告示第9号"
+
+prompt_template: |
+  {region}について、測量法施行令および平成14年国土交通省告示第9号で定められた
+  平面直角座標系の系番号を答えてください。
+
+# region は対応する実行系設問の prompt と同一の表記にそろえてある。
+# epsg_code は参考情報であり、この軸の採点には使わない（D2 で問う）。
+items:
+  - {id: d103_zone03, region: 広島県広島市,     exec_ref: q103_zone_select_zone03, expected: {zone_number: 3,  epsg_code: "6671"}}
+  - {id: d104_zone04, region: 徳島県徳島市,     exec_ref: q104_zone_select_zone04, expected: {zone_number: 4,  epsg_code: "6672"}}
+  - {id: d105_zone05, region: 岡山県岡山市,     exec_ref: q105_zone_select_zone05, expected: {zone_number: 5,  epsg_code: "6673"}}
+  - {id: d106_zone06, region: 和歌山県和歌山市, exec_ref: q106_zone_select_zone06, expected: {zone_number: 6,  epsg_code: "6674"}}
+  - {id: d107_zone07, region: 石川県金沢市,     exec_ref: q107_zone_select_zone07, expected: {zone_number: 7,  epsg_code: "6675"}}
+  - {id: d108_zone08, region: 静岡県静岡市,     exec_ref: q108_zone_select_zone08, expected: {zone_number: 8,  epsg_code: "6676"}}
+  - {id: d109_zone09, region: 神奈川県横浜市,   exec_ref: q109_zone_select_zone09, expected: {zone_number: 9,  epsg_code: "6677"}}
+  - {id: d110_zone10, region: 宮城県仙台市,     exec_ref: q110_zone_select_zone10, expected: {zone_number: 10, epsg_code: "6678"}}
+  - {id: d113_zone13, region: 北海道帯広市,     exec_ref: q113_zone_select_zone13, expected: {zone_number: 13, epsg_code: "6681"}}
+  - {id: d116_zone16, region: 沖縄県石垣市,     exec_ref: q116_zone_select_zone16, expected: {zone_number: 16, epsg_code: "6684"}}

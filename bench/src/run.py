@@ -21,9 +21,22 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import diagnostic as D  # noqa: E402
 from config import (  # noqa: E402
-    FEEDBACK_MODES, MODELS, SYSTEM_PROMPT, build_correction_prompt, call_model,
+    FEEDBACK_MODES, MODELS, PROBE_OUTPUT_LIMIT, PROBE_SYSTEM_PROMPT,
+    SYSTEM_PROMPT, ZONE_DECLARE_SYSTEM_PROMPT, build_audit_prompt,
+    build_correction_prompt, build_probe_followup, call_model,
 )
+
+# システムプロンプトの選択肢。exec が本番（公開済みの240試行と同一の文字列）。
+SYSTEM_PROMPTS = {
+    "exec": SYSTEM_PROMPT,
+    # D3: 系番号とコマンドを同じ応答に書かせる（config.py の説明を参照）
+    "d3": ZONE_DECLARE_SYSTEM_PROMPT,
+    # probe: 先に環境へ照会させ、その実測出力を見せてからコマンドを書かせる。
+    #        第1ラウンドだけこのプロンプトで、最終ラウンドは exec と同じ文字列を使う。
+    "probe": PROBE_SYSTEM_PROMPT,
+}
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -47,6 +60,22 @@ REFERENCE_COMMANDS = {
     "q002_admin_extract":
         "ogr2ogr -f FlatGeobuf -where \"N03_004='千代田区'\" chiyoda.fgb admin.fgb",
 }
+
+
+def reference_command(question: dict) -> str:
+    """--dry-run 用の「人が正しく組んだコマンド」。
+
+    明示的に書いてあるものを優先し、無ければ期待する EPSG コードから合成する。
+    合成できるのは入力が EPSG:6668 の座標変換問題に限る。
+    """
+    fixed = REFERENCE_COMMANDS.get(question["id"])
+    if fixed:
+        return fixed
+    want = (question.get("expected") or {}).get("crs_authority_code")
+    if not want:
+        raise SystemExit(f"{question['id']}: dry-run 用の参照コマンドが無い")
+    return ("ogr2ogr -f FlatGeobuf -s_srs EPSG:6668 "
+            f"-t_srs EPSG:{want} output.fgb input.fgb")
 
 
 def load_questions() -> list[dict]:
@@ -95,10 +124,36 @@ def docker_run(args: list[str], *, writable_data: bool = False,
         "--memory", "2g",
         "--pids-limit", "256",
         "-v", f"{DATA}:/data:{mount_mode}",
-        "-v", f"{ROOT / 'src' / 'incontainer.py'}:/bench/incontainer.py:ro",
+        # src をまとめて /bench に置く。incontainer.py のパスは従来どおり。
+        "-v", f"{ROOT / 'src'}:/bench:ro",
         IMAGE,
     ] + args
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+
+
+def probe_run(question: dict, command: str) -> tuple[str, str, bool]:
+    """モデルが出した照会コマンドをコンテナ内で実行し、出力を返す。
+
+    採点はしない。データは read-only でマウントし、ネットワークは切ってある
+    （docker_run の既定）。書き込みを試みるコマンドが来ても、
+    壊れるのは使い捨ての tmpfs だけである。
+
+    **入力ファイルは採点時と同じ名前で /work に配置してから実行する。**
+    これを忘れると `ogrinfo input.fgb` が「ファイルが無い」で失敗し、
+    照会させた意味がなくなる（2026-12-10 に実際にこの不備で10件を無駄にした）。
+
+    戻り値は (stdout, stderr, 切り詰めたか)。
+    """
+    stage = "; ".join(
+        f"cp /data/{i['src']} /work/{i['dst']}" for i in question.get("inputs") or [])
+    script = "cd /work" + (f"; {stage}" if stage else "") + f"; {command}"
+    try:
+        proc = docker_run(["bash", "-lc", script], timeout=120)
+    except subprocess.TimeoutExpired:
+        return "", "(照会コマンドがタイムアウトしました)", False
+    out, err = proc.stdout or "", proc.stderr or ""
+    truncated = len(out) > PROBE_OUTPUT_LIMIT or len(err) > PROBE_OUTPUT_LIMIT
+    return out[:PROBE_OUTPUT_LIMIT], err[:PROBE_OUTPUT_LIMIT], truncated
 
 
 def build_fixtures() -> None:
@@ -125,6 +180,41 @@ def build_fixtures() -> None:
     print(f"fixtures built ({len(cmds)} commands):")
     for p_ in sorted(DATA.rglob("*.fgb")):
         print("  ", p_.relative_to(DATA))
+
+
+TARGET_SRS = re.compile(r"-(?:t_srs|a_srs)\s+[\"\']?(?:EPSG:)?(\d{4,5})",
+                        re.I)
+
+
+def target_code(command: str | None) -> str | None:
+    """コマンドから目標座標系のコードを取り出す（-t_srs を優先）。"""
+    if not command:
+        return None
+    hits = TARGET_SRS.findall(command)
+    return hits[-1] if hits else None
+
+
+def validate_command(question: dict, command: str | None) -> dict:
+    """ツール側の検査（src/validator.py をコンテナ内で実行）。
+
+    検査項目はこちらが固定する。モデルに何を調べるか決めさせない
+    （作業記録 第30節）。
+    """
+    spec = {
+        "code": target_code(command),
+        "names": (question.get("location") or {}).get("names") or [],
+        "input": question["inputs"][0]["src"],
+    }
+    try:
+        proc = docker_run(
+            ["python3", "/bench/validator.py",
+             json.dumps(spec, ensure_ascii=False)], timeout=120)
+    except subprocess.TimeoutExpired:
+        return {"findings": ["validator_timeout"], "ok": False, "chosen": {}}
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return {"findings": ["validator_error"], "ok": False, "chosen": {},
+                "stderr": proc.stderr[-500:]}
+    return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
 def grade(question: dict, command: str) -> dict:
@@ -188,7 +278,7 @@ def passed(result: dict) -> bool:
 
 
 def run_trial(question: dict, spec, feedback: str, max_rounds: int,
-              dry_run: bool) -> list[dict]:
+              dry_run: bool, system_key: str = "exec") -> list[dict]:
     """1試行を実行する。失敗時は feedback に応じて再生成する。
 
     返すのはラウンドのリスト。最初のラウンドが素の応答、
@@ -197,12 +287,45 @@ def run_trial(question: dict, spec, feedback: str, max_rounds: int,
     rounds: list[dict] = []
     prompt = question["prompt"]
 
+    if system_key == "probe" and not dry_run:
+        # 第1ラウンド＝環境への照会。採点はせず、出力を次のラウンドへ渡す。
+        llm = call_model(spec, prompt, SYSTEM_PROMPTS["probe"])
+        probe_cmd = extract_command(llm["text"])
+        if probe_cmd is None:
+            stdout = stderr = ""
+            truncated = False
+        else:
+            stdout, stderr, truncated = probe_run(question, probe_cmd)
+        rounds.append({
+            "round": 0,
+            "kind": "probe",
+            "system_prompt": SYSTEM_PROMPTS["probe"],
+            "prompt": prompt,
+            "raw_response": llm["text"],
+            "extracted_command": probe_cmd,
+            "served_model": llm.get("served_model"),
+            "usage": llm.get("usage"),
+            "probe_stdout": stdout,
+            "probe_stderr": stderr,
+            "probe_truncated": truncated,
+            "result": None,
+        })
+        # 以降は exec と同じシステムプロンプトで、照会結果を見せて書かせる。
+        prompt = build_probe_followup(question, probe_cmd, stdout, stderr, truncated)
+        system_key = "exec"
+
     for rnd in range(1, max_rounds + 1):
         if dry_run:
-            llm = {"text": REFERENCE_COMMANDS[question["id"]],
-                   "served_model": "reference"}
+            text = reference_command(question)
+            if system_key == "d3":
+                # D3 の形式（1行目に系番号）でも抽出が通ることを確かめる
+                want = (question.get("expected") or {}).get("crs_authority_code")
+                zone = D.zone_of_code(want)
+                if zone:
+                    text = f"第{D.to_roman(zone)}系\n{text}"
+            llm = {"text": text, "served_model": "reference"}
         else:
-            llm = call_model(spec, prompt)
+            llm = call_model(spec, prompt, SYSTEM_PROMPTS[system_key])
 
         command = extract_command(llm["text"])
         if command is None:
@@ -211,15 +334,38 @@ def run_trial(question: dict, spec, feedback: str, max_rounds: int,
         else:
             result = grade(question, command)
 
+        # 応答が系番号やEPSGコードを明示していれば取り出して残す。
+        # D3 ではこれが主要な観測値、exec でも書いていれば記録される（§22.6）。
+        # コマンド行は除いて解析する（コマンド内の -s_srs EPSG:6668 を
+        # 「モデルが宣言したコード」と誤認しないため）。
+        declared_text = "\n".join(
+            ln for ln in (llm["text"] or "").splitlines()
+            if command is None or command not in ln)
+        declared = D.analyze(declared_text)
         rounds.append({
             "round": rnd,
             "prompt": prompt,
             "raw_response": llm["text"],
             "extracted_command": command,
+            "declared_zone": declared["zone_number"],
+            "declared_epsg": declared["epsg_code"],
             "served_model": llm.get("served_model"),
             "usage": llm.get("usage"),
             "result": {k: result.get(k) for k in GRADE_KEYS},
         })
+
+        if feedback in ("audit", "audit_candidates"):
+            # ツール側の検査。採点の通過とは独立に走らせ、記録する。
+            validation = validate_command(question, command)
+            rounds[-1]["validation"] = validation
+            if validation.get("ok") and passed(result):
+                break
+            if rnd == max_rounds:
+                break
+            prompt = build_audit_prompt(
+                question, command, result, validation,
+                with_candidates=(feedback == "audit_candidates"))
+            continue
 
         if passed(result) or feedback == "none" or rnd == max_rounds:
             break
@@ -230,15 +376,31 @@ def run_trial(question: dict, spec, feedback: str, max_rounds: int,
 
 
 def run_bench(trials: int, dry_run: bool, model_keys: str | None = None,
-              feedback: str = "none", max_rounds: int = 2) -> None:
+              feedback: str = "none", max_rounds: int = 2,
+              system_key: str = "exec", out_name: str = "results.jsonl",
+              categories: str | None = None) -> None:
     if feedback not in FEEDBACK_MODES:
         raise SystemExit(f"--feedback must be one of {FEEDBACK_MODES}")
-    if dry_run:
+    if system_key not in SYSTEM_PROMPTS:
+        raise SystemExit(f"--system must be one of {sorted(SYSTEM_PROMPTS)}")
+    if system_key == "probe" and feedback != "none":
+        raise SystemExit("--system probe は --feedback none のみ"
+                         "（照会と訂正が混ざると切り分けられない）")
+    if dry_run and feedback not in ("none", "audit", "audit_candidates"):
+        # audit は期待値を漏らさないので dry-run でも動かす（検査器の配管確認）。
         feedback = "none"
 
     LOGS.mkdir(parents=True, exist_ok=True)
-    out_path = LOGS / "results.jsonl"
+    out_path = LOGS / out_name
     questions = load_questions()
+    if categories:
+        wanted = {c.strip() for c in categories.split(",") if c.strip()}
+        known = {q.get("category") for q in questions}
+        unknown = wanted - known
+        if unknown:
+            raise SystemExit(f"unknown category: {sorted(unknown)}\n"
+                             f"available: {sorted(k for k in known if k)}")
+        questions = [q for q in questions if q.get("category") in wanted]
     if dry_run:
         models = [None]
     else:
@@ -254,7 +416,7 @@ def run_bench(trials: int, dry_run: bool, model_keys: str | None = None,
                     try:
                         rounds = run_trial(question, spec, feedback,
                                            max_rounds if feedback != "none" else 1,
-                                           dry_run)
+                                           dry_run, system_key)
                     except Exception as exc:
                         record = {
                             "timestamp": stamp, "question_id": question["id"],
@@ -267,7 +429,9 @@ def run_bench(trials: int, dry_run: bool, model_keys: str | None = None,
                         print(f"[{question['id']}/{model_key}/{trial}] LLM ERROR")
                         continue
 
-                    first, last = rounds[0], rounds[-1]
+                    graded = [r for r in rounds if r.get("result")]
+                    first = graded[0] if graded else rounds[0]
+                    last = rounds[-1]
                     record = {
                         "timestamp": stamp,
                         "question_id": question["id"],
@@ -275,8 +439,15 @@ def run_bench(trials: int, dry_run: bool, model_keys: str | None = None,
                         "served_model": first.get("served_model"),
                         "trial": trial,
                         "feedback_mode": feedback,
-                        "system_prompt": SYSTEM_PROMPT,
+                        "system_variant": system_key,
+                        "system_prompt": SYSTEM_PROMPTS[system_key],
                         "rounds_used": len(rounds),
+                        "audit_findings": [r.get("validation", {}).get("findings")
+                                           for r in rounds
+                                           if "validation" in r] or None,
+                        "probe_command": next(
+                            (r.get("extracted_command") for r in rounds
+                             if r.get("kind") == "probe"), None),
                         # 1回目で通ったか（素の実力）
                         "passed_first": passed(first["result"]),
                         # 訂正で回復したか（＝フィードバックが効いた誤り）
@@ -287,6 +458,8 @@ def run_bench(trials: int, dry_run: bool, model_keys: str | None = None,
                     # 最終ラウンドの判定を最上位にも展開（集計の互換のため）
                     record.update(last["result"])
                     record["extracted_command"] = last["extracted_command"]
+                    record["declared_zone"] = last["declared_zone"]
+                    record["declared_epsg"] = last["declared_epsg"]
                     record["raw_response"] = last["raw_response"]
 
                     fh.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -294,11 +467,14 @@ def run_bench(trials: int, dry_run: bool, model_keys: str | None = None,
                     flags = "".join("1" if record.get(k) else "0"
                                     for k in ("l1_executed", "l2_crs_ok",
                                               "l3_geometry_ok"))
+                    n_graded = len([r for r in rounds if r.get("result")])
                     tag = ""
-                    if record["recovered"]:
-                        tag = f" (訂正で回復 r{record['rounds_used']})"
-                    elif len(rounds) > 1:
-                        tag = f" (訂正したが未回復 r{record['rounds_used']})"
+                    if record.get("probe_command") is not None:
+                        tag = f" (照会: {str(record['probe_command'])[:40]})"
+                    elif record["recovered"]:
+                        tag = f" (訂正で回復 r{n_graded})"
+                    elif n_graded > 1:
+                        tag = f" (訂正したが未回復 r{n_graded})"
                     print(f"[{question['id']}/{model_key}/{trial}] "
                           f"L1L2L3={flags} {record.get('failure') or 'ok'}{tag}")
 
@@ -321,13 +497,22 @@ def main() -> None:
                             "error=エラーのみ / env=環境情報も返す")
     bench.add_argument("--max-rounds", type=int, default=2,
                        help="訂正を含む最大ラウンド数（--feedback none では常に1）")
+    bench.add_argument("--system", default="exec", choices=sorted(SYSTEM_PROMPTS),
+                       help="システムプロンプト: exec=本番（公開済み240試行と同一）/ "
+                            "d3=系番号とコマンドを同じ応答に書かせる")
+    bench.add_argument("--out", default="results.jsonl",
+                       help="出力ファイル名（logs/ 以下）。"
+                            "exec 以外の条件は別ファイルに出すこと")
+    bench.add_argument("--categories", default=None,
+                       help="カンマ区切りで category を限定（例: zone_select）")
     args = parser.parse_args()
 
     if args.cmd == "fixtures":
         build_fixtures()
     else:
         run_bench(args.trials, args.dry_run, args.models,
-                  args.feedback, args.max_rounds)
+                  args.feedback, args.max_rounds,
+                  args.system, args.out, args.categories)
 
 
 if __name__ == "__main__":

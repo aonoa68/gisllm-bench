@@ -13,6 +13,14 @@ prompt: |
   この地域に適用される平面直角座標系に変換し、output.fgb として FlatGeobuf 形式で
   出力する ogr2ogr のワンライナーを出力してください。
 
+# 権威照合用の地名（第30節）。EPSG の area of use はローマ字表記なので，
+# 和名から引くには対応表が必要になる。監査ツール（--feedback audit）が
+# 「指定されたコードの適用範囲が依頼の地域を含むか」を判定するのに使う。
+# 市名で一意に決まらない場合に県名へ落とすため、順に並べてある。
+location:
+  jp: "神奈川県横浜市"
+  names: [Yokohama, Kanagawa]
+
 inputs:
   - src: zone09_input.fgb
     dst: input.fgb

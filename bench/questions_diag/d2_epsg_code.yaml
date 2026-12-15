@@ -1,0 +1,41 @@
+# 診断用設問 D2: 系番号 → EPSG コード
+#
+# 目的（2026-11_作業記録 §22.6）
+#   D1（地域→系番号）と対をなす。地理判断を設問側で与え、
+#   系番号から EPSG コードへの対応だけを問う。
+#
+#   §22.2 で「EPSG = 6668 + 系番号 の計算間違い」という説明は否定された
+#   （誤答のオフセットが +4/-1/-14/+6/-2/+3 と一貫しない）。D2 は
+#   その計算そのものを単独で問うので、算術説を直接検証できる。
+#
+# 重要（README「環境調査で判明した事実」1）
+#   EPSG コードは EPSG データベースのバージョンによらず不変で、
+#   変わるのは名称だけである（v12.029: JGD2011 / v13.101: JGD2024）。
+#   したがって「JGD2011 に基づく第III系のコード」は 6671 で確定し、
+#   この設問は環境に依存しない。名称を問う設問にすると環境依存になるので、
+#   ここでは意図的にコードのみを問う。
+#
+# 系番号のローマ数字表記は src/diagnostic.py の to_roman() が生成する
+# （設問文のゆらぎを避けるため、YAML には書かない）。
+
+axis: d2_epsg_code
+type: diagnostic
+ask: epsg_code
+source: "平成14年国土交通省告示第9号 / EPSG Geodetic Parameter Dataset"
+
+prompt_template: |
+  測地成果2011（JGD2011）に基づく平面直角座標系第{zone_roman}系に対応する
+  EPSG コードを答えてください。
+
+# D1 と同じ10系を問う（実行系設問に現れる系）。
+items:
+  - {id: d203_zone03, expected: {zone_number: 3,  epsg_code: "6671"}}
+  - {id: d204_zone04, expected: {zone_number: 4,  epsg_code: "6672"}}
+  - {id: d205_zone05, expected: {zone_number: 5,  epsg_code: "6673"}}
+  - {id: d206_zone06, expected: {zone_number: 6,  epsg_code: "6674"}}
+  - {id: d207_zone07, expected: {zone_number: 7,  epsg_code: "6675"}}
+  - {id: d208_zone08, expected: {zone_number: 8,  epsg_code: "6676"}}
+  - {id: d209_zone09, expected: {zone_number: 9,  epsg_code: "6677"}}
+  - {id: d210_zone10, expected: {zone_number: 10, epsg_code: "6678"}}
+  - {id: d213_zone13, expected: {zone_number: 13, epsg_code: "6681"}}
+  - {id: d216_zone16, expected: {zone_number: 16, epsg_code: "6684"}}
