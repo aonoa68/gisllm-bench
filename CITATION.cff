@@ -21,6 +21,14 @@ authors:
     orcid: "https://orcid.org/0000-0001-5766-1908"
 version: "1.0.0"
 date-released: "2026-12-15"
+doi: "10.5281/zenodo.25238931"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25238931"
+    description: "全バージョンを指すDOI (Concept DOI)"
+  - type: doi
+    value: "10.5281/zenodo.25238932"
+    description: "v1.0.0 を指すDOI (Version DOI)"
 license-url: "https://github.com/aonoa68/gisllm-bench#ライセンス"
 repository-code: "https://github.com/aonoa68/gisllm-bench"
 keywords:
